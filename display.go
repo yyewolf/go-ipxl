@@ -72,7 +72,7 @@ func (disp *display) Connect(ctx context.Context) error {
 	defer timeout.Stop()
 	defer ticker.Stop()
 
-	for disp.device == (bluetooth.Device{}) {
+	for IsDeviceZero(disp.device) {
 		select {
 		case <-timeout.C:
 			return fmt.Errorf("connection timeout")
@@ -103,7 +103,7 @@ func (disp *display) Connect(ctx context.Context) error {
 		}
 	}
 
-	if disp.writeChar == (bluetooth.DeviceCharacteristic{}) {
+	if IsCharacteristicZero(disp.writeChar) {
 		return fmt.Errorf("write characteristic %s not found", WRITE_CHAR_UUID)
 	}
 
@@ -112,7 +112,7 @@ func (disp *display) Connect(ctx context.Context) error {
 
 // Disconnect closes the BLE connection
 func (disp *display) Disconnect() error {
-	if disp.device != (bluetooth.Device{}) {
+	if !IsDeviceZero(disp.device) {
 		return disp.device.Disconnect()
 	}
 	return nil
@@ -120,7 +120,7 @@ func (disp *display) Disconnect() error {
 
 // SendData sends raw data to the LED display
 func (disp *display) SendData(data []byte) error {
-	if disp.writeChar == (bluetooth.DeviceCharacteristic{}) {
+	if IsCharacteristicZero(disp.writeChar) {
 		return fmt.Errorf("not connected to characteristic")
 	}
 

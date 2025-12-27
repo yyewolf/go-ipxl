@@ -4,8 +4,6 @@ import (
 	"context"
 	"fmt"
 	"time"
-
-	"tinygo.org/x/bluetooth"
 )
 
 // DeviceInfo contains information retrieved from the LED device
@@ -31,7 +29,7 @@ func (disp *display) GetScreenSize(ctx context.Context) (width, height int, err 
 
 // GetDeviceInfo queries the device for hardware information and screen size
 func (disp *display) GetDeviceInfo(ctx context.Context) (*DeviceInfo, error) {
-	if disp.writeChar == (bluetooth.DeviceCharacteristic{}) {
+	if IsCharacteristicZero(disp.writeChar) {
 		return nil, fmt.Errorf("device not connected or characteristic not found")
 	}
 
