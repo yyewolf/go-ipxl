@@ -50,7 +50,7 @@ func (disp *display) Connect(ctx context.Context) error {
 	err = bluetooth.DefaultAdapter.Scan(func(adapter *bluetooth.Adapter, result bluetooth.ScanResult) {
 		if result.Address.String() == disp.address {
 			// Stop scanning
-			adapter.StopScan()
+			_ = adapter.StopScan()
 
 			// Connect to device
 			device, err := adapter.Connect(result.Address, bluetooth.ConnectionParams{})
@@ -61,7 +61,6 @@ func (disp *display) Connect(ctx context.Context) error {
 			disp.device = device
 		}
 	})
-
 	if err != nil {
 		return fmt.Errorf("failed to start scan: %v", err)
 	}
@@ -124,7 +123,7 @@ func (disp *display) SendData(data []byte) error {
 		return fmt.Errorf("not connected to characteristic")
 	}
 
-	_, err := disp.writeChar.WriteWithoutResponse(data)
+	_, err := disp.writeChar.Write(data)
 	if err != nil {
 		return fmt.Errorf("failed to write data: %v", err)
 	}
