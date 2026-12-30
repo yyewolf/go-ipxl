@@ -2,6 +2,7 @@ package ipxl
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"image"
 	"image/color"
@@ -18,7 +19,7 @@ func (disp *display) SendImage(ctx context.Context, image image.Image) error {
 	// Convert image to RGB byte array
 	rgbData := NewBitmapProcessor(width, height).ImageToRGB(image)
 
-	err = disp.rawSendImage(rgbData, width, height)
+	err = disp.sendContent(ctx, TYPE_CAMERA, rgbData)
 	if err != nil {
 		return fmt.Errorf("failed to send image using chunk protocol: %v", err)
 	}
@@ -26,45 +27,40 @@ func (disp *display) SendImage(ctx context.Context, image image.Image) error {
 	return nil
 }
 
-func (disp *display) rawSendImage(rgbData []byte, width, height int) error {
-	if len(rgbData) != width*height*3 {
-		return fmt.Errorf("invalid RGB data size: expected %d, got %d", width*height*3, len(rgbData))
+func (disp *display) SendGIF(ctx context.Context, data []byte) error {
+	return disp.sendContent(ctx, TYPE_GIF, data)
+}
+
+func (disp *display) SendPNG(ctx context.Context, data []byte) error {
+	return disp.sendContent(ctx, TYPE_IMAGE, data)
+}
+
+func (disp *display) sendContent(ctx context.Context, encoding int, data []byte) error {
+	if len(data) == 0 {
+		return errors.New("empty content")
 	}
 
-	// Calculate number of chunks needed
-	totalChunks := len(rgbData) / CHUNK_SIZE
-	if len(rgbData)%CHUNK_SIZE != 0 {
-		totalChunks++
-	}
-
-	// Create PacketBuilder instance
 	packetBuilder := NewPacketBuilder()
 
-	// Send chunks sequentially following Java protocol exactly
-	for chunkIndex := 0; chunkIndex < totalChunks; chunkIndex++ {
-		// Calculate chunk boundaries
-		startPos := chunkIndex * CHUNK_SIZE
-		endPos := startPos + CHUNK_SIZE
-		if endPos > len(rgbData) {
-			endPos = len(rgbData)
+	for offset := 0; offset < len(data); offset += CHUNK_SIZE {
+		if err := ctx.Err(); err != nil {
+			return err
 		}
 
-		// Extract chunk data
-		chunkData := make([]byte, endPos-startPos)
-		copy(chunkData, rgbData[startPos:endPos])
+		chunk := data[offset:min(offset+CHUNK_SIZE, len(data))]
 
-		// Determine option parameter (0 for first chunk, 2 for subsequent chunks)
 		option := 0
-		if chunkIndex > 0 {
-			option = 2 // CONTINUE_SEND
+		if offset > 0 {
+			option = 2
 		}
 
-		payload := packetBuilder.PayloadDefault(TYPE_CAMERA, chunkData, rgbData, option, 0, 0, 56)
+		payload := packetBuilder.Payload(encoding, chunk, data, option, len(data), 100)
 
-		// Send the chunk
-		err := disp.SendData(payload)
-		if err != nil {
-			return fmt.Errorf("failed to send chunk %d: %v", chunkIndex+1, err)
+		if err := disp.SendData(payload); err != nil {
+			return fmt.Errorf(
+				"failed to send chunk at offset %d: %w",
+				offset, err,
+			)
 		}
 	}
 

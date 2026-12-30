@@ -18,6 +18,8 @@ type Display interface {
 	GetDeviceInfo(ctx context.Context) (*DeviceInfo, error)
 	SetLED(on bool) error
 	SendImage(ctx context.Context, image image.Image) error
+	SendGIF(ctx context.Context, image []byte) error
+	SendPNG(ctx context.Context, image []byte) error
 	SwitchToDiyFunMode(mode int) error
 }
 
