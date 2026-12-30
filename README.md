@@ -58,13 +58,12 @@ func main() {
         info.Width, info.Height, info.MCUVersion, info.WiFiVersion)
     
     // Load and send an image
-    processor := ipxl.NewBitmapProcessor(info.Width, info.Height)
-    img, err := processor.LoadImageFromFile("image.png")
+    img, err := os.ReadFile("image.png")
     if err != nil {
         log.Fatal("Failed to load image:", err)
     }
     
-    if err := display.SendImage(ctx, img); err != nil {
+    if err := display.SendPNG(ctx, img); err != nil {
         log.Fatal("Failed to send image:", err)
     }
 }
@@ -84,6 +83,8 @@ type Display interface {
     GetDeviceInfo(ctx context.Context) (*DeviceInfo, error)
     SetLED(on bool) error
     SendImage(ctx context.Context, image image.Image) error
+    SendGIF(ctx context.Context, data []byte) error
+    SendPNG(ctx context.Context, data []byte) error
     SwitchToDiyFunMode(mode int) error
 }
 ```
@@ -104,25 +105,10 @@ type DeviceInfo struct {
 }
 ```
 
-### Image Processing
-
-Convert and process images for LED display:
-
-```go
-// Create a bitmap processor for your display dimensions
-processor := ipxl.NewBitmapProcessor(64, 64)
-
-// Load from file
-img, err := processor.LoadImageFromFile("path/to/image.png")
-
-// Convert to RGB data
-rgbData := processor.ImageToRGB(img)
-```
-
 ## Supported Image Formats
 
 - PNG
-- JPEG
+- GIF
 - Any format supported by Go's `image` package
 
 Images are automatically resized and color-converted to match the target LED matrix dimensions.

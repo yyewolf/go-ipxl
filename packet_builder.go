@@ -46,27 +46,6 @@ func (sc *PacketBuilder) changeLight(bright int, data []byte) {
 	}
 }
 
-// PayloadDefault provides default parameter handling for Payload function
-// This is equivalent to the payload$default method in Java
-func (sc *PacketBuilder) PayloadDefault(dataType int, data []byte, totalData []byte, option int, totalLength int, bright int, mask int) []byte {
-	// Apply default values based on mask (similar to Java's default parameter handling)
-	// mask=56 means bits 3,4,5 are set: totalData=[], totalLength=DEFAULT_LED_FRAME_SIZE, bright=100
-	if (mask & 4) != 0 { // bit 2
-		totalData = []byte{}
-	}
-	if (mask & 8) != 0 { // bit 3
-		option = 0
-	}
-	if (mask & 16) != 0 { // bit 4
-		totalLength = DEFAULT_LED_FRAME_SIZE
-	}
-	if (mask & 32) != 0 { // bit 5
-		bright = DEFAULT_BRIGHTNESS
-	}
-
-	return sc.Payload(dataType, data, totalData, option, totalLength, bright)
-}
-
 // Payload creates a payload packet for the given parameters
 // This is the direct translation of the payload method in Java
 func (sc *PacketBuilder) Payload(dataType int, data []byte, totalData []byte, option int, totalLength int, bright int) []byte {
@@ -91,7 +70,7 @@ func (sc *PacketBuilder) Payload(dataType int, data []byte, totalData []byte, op
 	// Calculate total packet length
 	length := len(data) + headerLength
 	if shouldCrc {
-		length += 5 // CRC length
+		length += 6 // CRC length
 	}
 
 	// Fill header
@@ -108,7 +87,7 @@ func (sc *PacketBuilder) Payload(dataType int, data []byte, totalData []byte, op
 	}
 
 	// Apply brightness if not 100%
-	if bright != 100 {
+	if dataType == TYPE_CAMERA && bright != 100 {
 		// Make a copy of data to avoid modifying the original
 		dataCopy := make([]byte, len(data))
 		copy(dataCopy, data)
@@ -118,7 +97,7 @@ func (sc *PacketBuilder) Payload(dataType int, data []byte, totalData []byte, op
 
 	// Handle CRC if needed
 	if shouldCrc {
-		crcBytes := make([]byte, 5)
+		metadata := make([]byte, 6)
 
 		var crcValue uint32
 		if dataType == TYPE_CAMERA || dataType == TYPE_VIDEO || dataType == TYPE_GIF {
@@ -128,14 +107,17 @@ func (sc *PacketBuilder) Payload(dataType int, data []byte, totalData []byte, op
 		}
 
 		crcByteArray := int2byte(int(crcValue))
-		copy(crcBytes[0:4], crcByteArray)
+		copy(metadata[0:4], crcByteArray)
 
 		if dataType == TYPE_GIF {
-			crcBytes[4] = 2
+			metadata[4] = 2
 		}
 
-		return appendByteArrays(header, crcBytes, data)
+		var saveSlot byte = 0
+		metadata[5] = saveSlot
+
+		header = append(header, metadata...)
 	}
 
-	return appendByteArrays(header, data)
+	return append(header, data...)
 }
